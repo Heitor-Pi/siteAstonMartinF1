@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aston Martin Aramco F1 — AMR23 3D &amp; História</title>
+  <meta name="description" content="Explore a história da Aston Martin na Fórmula 1 enquanto gira o modelo 3D real do AMR23 conforme você rola a página." />
+
+  <!-- Fonts: Barlow Condensed (Motorsport Display), Space Grotesk (Tech/Body), JetBrains Mono (Telemetry) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,700&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="css/style.css" />
+
+  <!-- Sketchfab Viewer API Oficial (v1.12.1) -->
+  <script src="https://static.sketchfab.com/api/sketchfab-viewer-1.12.1.js"></script>
+</head>
+<body data-theme="night">
+
+  <!-- Barra de Navegação Superior -->
+  <header class="topbar" id="topbar">
+    <div class="topbar-left">
+      <a href="#hero" class="brand" aria-label="Aston Martin F1 Home">
+        <span class="brand-wings" aria-hidden="true">
+          <svg viewBox="0 0 64 20" width="44" height="14" fill="none">
+            <path d="M2 5L32 2L62 5L55 10L32 8L9 10L2 5Z" fill="currentColor"/>
+            <path d="M9 12L32 10L55 12L49 16L32 14.5L15 16L9 12Z" fill="#CEDC00"/>
+          </svg>
+        </span>
+        <span class="brand-text">ASTON MARTIN <span class="accent-lime">F1</span></span>
+      </a>
+      <span class="gp-pill" id="model-badge">
+        <span class="live-dot"></span>
+        AMR23 • MODELO 3D OFICIAL
+      </span>
+    </div>
+
+    <nav class="topbar-nav" aria-label="Navegação principal">
+      <a href="#hero">Início</a>
+      <a href="#historia-3d">História 3D</a>
+      <a href="#motor-3d">Motor V6</a>
+      <a href="#garagem">Garagem 360°</a>
+    </nav>
+
+    <div class="topbar-right">
+      <label class="import-glb-btn" title="Opcional: carregar outro arquivo .GLB/.GLTF local">
+        <input type="file" id="glb-file-input" accept=".glb,.gltf" hidden />
+        <span>+ .GLB Local</span>
+      </label>
+      <span class="scroll-angle-badge" id="hud-angle">000°</span>
+    </div>
+  </header>
+
+  <!-- Palco 3D Fixo: Sketchfab AMR23 + Canvas Fallback/GLB + Camada Aero/Pista -->
+  <div class="webgl-stage" id="webgl-stage" aria-hidden="true">
+    <iframe
+      id="sketchfab-frame"
+      title="Aston Martin F1 AMR23 2023 3D"
+      allow="autoplay; fullscreen; xr-spatial-tracking"
+      xr-spatial-tracking="true"
+      execution-while-out-of-viewport="true"
+      execution-while-not-rendered="true"
+      web-share="true"
+      allowfullscreen
+    ></iframe>
+    <canvas id="f1-canvas" class="hidden"></canvas>
+    <video
+      id="engine-scrub-video"
+      src="assets/aston-martin-motor.mp4"
+      muted
+      playsinline
+      preload="auto"
+    ></video>
+
+    <!-- Overlay de carregamento do modelo 3D -->
+    <div class="loader-overlay" id="loader-overlay">
+      <div class="loader-box">
+        <span class="loader-tag">CARREGANDO MODELO 3D SKETCHFAB</span>
+        <strong class="loader-title">ASTON MARTIN AMR23</strong>
+        <div class="loader-bar"><div class="loader-bar-fill"></div></div>
+      </div>
+    </div>
+
+    <div class="stage-vignette"></div>
+  </div>
+
+  <!-- Área invisível de duplo clique no Cockpit para entrar na Visão do Piloto -->
+  <button
+    type="button"
+    class="cockpit-hotspot"
+    id="cockpit-hotspot"
+    aria-label="Clique duas vezes no cockpit para entrar na Visão do Piloto"
+  ></button>
+
+  <!-- HUD Imersivo da Visão do Piloto (Estilo Cockpit F1) -->
+  <div class="driver-pov-hud hidden" id="driver-pov-hud" aria-live="polite">
+    <canvas id="pov-canvas"></canvas>
+
+    <!-- Topo Esquerdo: Torre de Voltas e Posições -->
+    <div class="f1-hud-left">
+      <div class="f1-lap-box">
+        <span class="f1-box-title">VOLTA</span>
+        <strong class="f1-box-big">6 / 6</strong>
+      </div>
+      <ul class="f1-standings">
+        <li class="is-player"><span class="pos">1</span><span class="drv">ALONSO</span><span class="tyre-s">S</span><span class="gap">--:--,---</span></li>
+        <li><span class="pos">2</span><span class="drv">VERSTAPPEN</span><span class="tyre-s">S</span><span class="gap">+0,707</span></li>
+        <li><span class="pos">3</span><span class="drv">LECLERC</span><span class="tyre-s">S</span><span class="gap">+3,201</span></li>
+        <li><span class="pos">4</span><span class="drv">NORRIS</span><span class="tyre-s">S</span><span class="gap">+6,967</span></li>
+        <li><span class="pos">5</span><span class="drv">STROLL</span><span class="tyre-s">S</span><span class="gap">+8,062</span></li>
+      </ul>
+    </div>
+
+    <!-- Topo Direito: POS 1/20 + Tempo de Volta + Setores -->
+    <div class="f1-hud-right">
+      <div class="f1-pos-box">
+        <span class="f1-box-title">POS</span>
+        <strong class="f1-box-big">1 / 20</strong>
+      </div>
+      <div class="f1-timing-box">
+        <div class="f1-time-row">
+          <div><small>ATUAL</small><strong id="hud-lap-current">1:20,226</strong></div>
+          <div><small>MELHOR TEMPO</small><strong>1:19,842</strong></div>
+        </div>
+        <div class="f1-sectors-bar">
+          <span class="sec s1">S1</span>
+          <span class="sec s2">S2</span>
+          <span class="sec s3">S3</span>
+        </div>
+      </div>
+      <button type="button" class="pov-btn pov-exit f1-exit-btn" id="btn-exit-pov">✕ Sair (ESC)</button>
+    </div>
+
+    <!-- Inferior Esquerdo: Minimapa do Circuito -->
+    <div class="f1-minimap" aria-hidden="true">
+      <svg viewBox="0 0 180 120" width="168" height="112">
+        <path
+          id="minimap-path"
+          d="M 28 84 L 84 86 L 146 66 C 164 60 164 42 146 38 L 96 26 C 72 20 58 26 48 42 L 24 62 C 14 72 16 84 28 84 Z"
+          fill="none"
+          stroke="rgba(255,255,255,0.75)"
+          stroke-width="4"
+          stroke-linejoin="round"
+        />
+        <circle cx="84" cy="86" r="4" fill="#ffffff" />
+        <circle id="minimap-player-dot" cx="55" cy="85" r="5.5" fill="#cedc00" stroke="#00352f" stroke-width="2" />
+      </svg>
+    </div>
+
+    <!-- Centro sobre o Volante: Telemetria Flutuante (RPM / Marcha / KM/H) -->
+    <div class="f1-wheel-overlay" aria-hidden="true">
+      <div class="f1-wo-bars">
+        <span class="wo-label">ERS</span>
+        <div class="wo-meter"><div class="wo-fill ers" id="hud-ers-fill"></div></div>
+      </div>
+      <div class="f1-wo-center">
+        <div class="wo-top">
+          <div class="wo-stat"><strong id="hud-pov-rpm">11840</strong><small>RPM</small></div>
+          <div class="wo-gear" id="hud-pov-gear">7</div>
+          <div class="wo-stat"><strong id="hud-pov-speed">312</strong><small>KM/H</small></div>
+        </div>
+        <div class="wo-leds" id="hud-pov-leds">
+          <span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+      </div>
+      <div class="f1-wo-bars">
+        <span class="wo-label">DRS</span>
+        <div class="wo-meter"><div class="wo-fill drs" id="hud-drs-fill"></div></div>
+      </div>
+    </div>
+
+    <!-- Inferior Direito: Dica discreta -->
+    <div class="f1-hud-bottom-right">
+      <span>Mouse/A-D: Esterçar • W/S: Acelerar/Frear • Espaço: DRS</span>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       SEÇÃO 1: HERO & TELEMETRIA
+       ========================================================= -->
+  <section class="hero-section" id="hero">
+    <div class="hero-header">
+      <p class="hero-eyebrow">ASTON MARTIN ARAMCO FORMULA ONE® TEAM</p>
+      <h1 class="hero-title">Formula <span class="accent-lime">1</span></h1>
+    </div>
+
+    <div class="hero-car-spacer"></div>
+
+    <!-- Barra de Telemetria Inferior -->
+    <div class="telemetry-bar">
+      <div class="telemetry-card">
+        <span class="tel-label">VELOCIDADE MÁXIMA</span>
+        <div class="tel-value-row">
+          <strong class="tel-number" data-count="358.4">358.4</strong>
+          <span class="tel-unit">km/h</span>
+        </div>
+        <span class="tel-sub">DRS ATIVO • RETA HANGAR</span>
+      </div>
+
+      <div class="telemetry-track-card">
+        <div class="track-meta">
+          <span>CIRCUITO DE SILVERSTONE</span>
+          <span class="accent-lime">5.891 KM • 18 CURVAS</span>
+        </div>
+        <div class="track-sectors">
+          <div class="sector"><span class="s-dot s-purple"></span> S1 27.4s</div>
+          <div class="sector"><span class="s-dot s-green"></span> S2 35.1s</div>
+          <div class="sector"><span class="s-dot s-lime"></span> S3 23.3s</div>
+        </div>
+      </div>
+
+      <div class="telemetry-card telemetry-driver">
+        <div class="driver-info">
+          <span class="tel-label">VOLTA MAIS RÁPIDA</span>
+          <div class="tel-value-row">
+            <strong class="tel-number">1:25.819</strong>
+          </div>
+          <span class="tel-sub">F. ALONSO • AMR23 #14</span>
+        </div>
+        <div class="driver-badge" aria-hidden="true">14</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       SEÇÃO 2: EXPERIÊNCIA 3D + HISTÓRIA EM SCROLL
+       ========================================================= -->
+  <section class="story-scroll-section" id="historia-3d">
+
+    <!-- HUD Lateral Fixo de Progresso & Capítulos -->
+    <aside class="story-hud" aria-label="Progresso da história">
+      <div class="hud-progress-track">
+        <div class="hud-progress-fill" id="story-progress-fill"></div>
+      </div>
+      <ul class="hud-dots" id="hud-dots">
+        <li><button type="button" class="hud-dot active" data-chapter="0" title="1913–1959: Origens"><span>1913</span></button></li>
+        <li><button type="button" class="hud-dot" data-chapter="1" title="1991–2020: Silverstone"><span>1991</span></button></li>
+        <li><button type="button" class="hud-dot" data-chapter="2" title="2021: Retorno à F1"><span>2021</span></button></li>
+        <li><button type="button" class="hud-dot" data-chapter="3" title="2023–2024: Era Alonso"><span>2023</span></button></li>
+        <li><button type="button" class="hud-dot" data-chapter="4" title="2025–2026: Newey &amp; Honda"><span>2026</span></button></li>
+      </ul>
+      <div class="hud-view-label" id="hud-view-label">VISTA: 3/4 FRONTAL</div>
+    </aside>
+
+    <div class="chapters-container">
+
+      <!-- CAPÍTULO 1: 1913–1959 -->
+      <article class="story-chapter" data-chapter="0" data-theme="emerald">
+        <div class="chapter-card card-left">
+          <div class="chapter-meta">
+            <span class="era-badge">CAPÍTULO 01</span>
+            <span class="era-years">1913 — 1959</span>
+          </div>
+          <h2>Das Colinas de Aston à Estreia na F1</h2>
+          <p>
+            Tudo começou em <strong>1913</strong>, quando Lionel Martin e Robert Bamford fundaram a marca em Londres.
+            O nome nasceu após as vitórias de Lionel na subida de montanha <em>Aston Clinton Hill</em>.
+          </p>
+          <p>
+            Após conquistar as <strong>24 Horas de Le Mans em 1959</strong>, a Aston Martin estreou oficialmente na Fórmula 1
+            com o icônico <strong>DBR4</strong> no GP da Holanda, pilotado por Roy Salvadori e Carroll Shelby,
+            já vestindo o lendário <em>British Racing Green</em>.
+          </p>
+          <div class="chapter-stats">
+            <div><small>FUNDAÇÃO</small><strong>1913</strong></div>
+            <div><small>ESTREIA F1</small><strong>GP Holanda '59</strong></div>
+            <div><small>CHASSI</small><strong>DBR4 / DBR5</strong></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- CAPÍTULO 2: 1991–2020 -->
+      <article class="story-chapter" data-chapter="1" data-theme="editorial">
+        <div class="chapter-card card-poster card-right">
+          <div class="poster-strip">
+            <span>SILVERSTONE DNA</span>
+            <span>MONOCOQUE CARBONO</span>
+            <span>1600 CC • V6 TURBO</span>
+          </div>
+          <div class="chapter-meta">
+            <span class="era-badge">CAPÍTULO 02</span>
+            <span class="era-years">1991 — 2020</span>
+          </div>
+          <h2>A Linhagem de Silverstone</h2>
+          <p>
+            A estrutura da equipe atual carrega o DNA de uma das fábricas mais resilientes da F1:
+            nascida em <strong>1991 como Jordan Grand Prix</strong> (onde Michael Schumacher estreou),
+            transformou-se em Midland, Spyker, <strong>Force India</strong> e <strong>Racing Point</strong>.
+          </p>
+          <p>
+            Mesmo com orçamentos enxutos, o time acumulou pódios e vitórias históricas até que,
+            em 2020, o consórcio liderado por <strong>Lawrence Stroll</strong> selou a transição definitiva
+            para transformar a estrutura na equipe oficial da Aston Martin.
+          </p>
+          <div class="poster-specs">
+            <div><span>ENTRE-EIXOS</span><strong>3.600 MM</strong></div>
+            <div><span>PESO MÍNIMO</span><strong>798 KG</strong></div>
+            <div><span>POTÊNCIA</span><strong>~1000+ CV</strong></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- CAPÍTULO 3: 2021–2022 -->
+      <article class="story-chapter" data-chapter="2" data-theme="studio">
+        <div class="chapter-card card-left card-light">
+          <div class="chapter-meta">
+            <span class="era-badge">CAPÍTULO 03</span>
+            <span class="era-years">2021 — 2022</span>
+          </div>
+          <h2>O Retorno Histórico Após 61 Anos</h2>
+          <p>
+            Em <strong>2021</strong>, o nome Aston Martin voltou ao grid da Fórmula 1 após mais de seis décadas de ausência.
+            O <strong>AMR21</strong> apresentou ao mundo a releitura moderna do verde esmeralda metálico com detalhes em verde-lima.
+          </p>
+          <p>
+            Logo na temporada de reestreia, o tetracampeão mundial <strong>Sebastian Vettel</strong> levou a equipe
+            ao seu primeiro pódio no caótico GP do Azerbaijão, em Baku, consolidando o renascimento da marca na categoria rainha.
+          </p>
+          <div class="chapter-stats">
+            <div><small>RETORNO</small><strong>Bahrain 2021</strong></div>
+            <div><small>1º PÓDIO</small><strong>Vettel (Baku)</strong></div>
+            <div><small>COR OFICIAL</small><strong>Racing Green</strong></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- CAPÍTULO 4: 2023–2024 -->
+      <article class="story-chapter" data-chapter="3" data-theme="studio-silver">
+        <div class="chapter-card card-right card-light">
+          <div class="chapter-meta">
+            <span class="era-badge">CAPÍTULO 04</span>
+            <span class="era-years">2023 — 2024</span>
+          </div>
+          <h2>A Era Alonso &amp; O Fenômeno AMR23</h2>
+          <p>
+            Com a chegada do bicampeão <strong>Fernando Alonso</strong> e do <strong>AMR23</strong> (o próprio carro que você vê girando na tela),
+            a Aston Martin protagonizou uma das maiores evoluções da década, conquistando <strong>8 pódios em 2023</strong>.
+          </p>
+          <p>
+            Paralelamente, a equipe inaugurou o futurista <strong>AMR Technology Campus</strong> em Silverstone,
+            equipado com simulador de última geração e túnel de vento próprio para competir diretamente com as gigantes do grid.
+          </p>
+          <div class="chapter-stats">
+            <div><small>PÓDIOS 2023</small><strong>8 Pódios</strong></div>
+            <div><small>SEDE</small><strong>AMR Campus</strong></div>
+            <div><small>CHASSI</small><strong>AMR23 / AMR24</strong></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- CAPÍTULO 5: 2025–2026+ -->
+      <article class="story-chapter" data-chapter="4" data-theme="night">
+        <div class="chapter-card card-left">
+          <div class="chapter-meta">
+            <span class="era-badge">CAPÍTULO 05</span>
+            <span class="era-years">2025 — 2026+</span>
+          </div>
+          <h2>Adrian Newey, Honda &amp; O Futuro 2026</h2>
+          <p>
+            Olhando o carro de cima, cada curva dos <em>sidepods</em>, do assoalho Venturi e das asas mostra a obsessão aerodinâmica
+            que define o próximo capítulo da equipe.
+          </p>
+          <p>
+            A contratação histórica do lendário projetista <strong>Adrian Newey</strong> como <em>Managing Technical Partner</em>,
+            somada à parceria de fábrica exclusiva com motores <strong>Honda</strong> e combustíveis sustentáveis Aramco para 2026,
+            coloca a Aston Martin em busca definitiva do título mundial.
+          </p>
+          <div class="chapter-stats">
+            <div><small>ENGENHARIA</small><strong>Adrian Newey</strong></div>
+            <div><small>UNIDADE 2026</small><strong>Honda Works</strong></div>
+            <div><small>OBJETIVO</small><strong>Título Mundial</strong></div>
+          </div>
+        </div>
+      </article>
+
+    </div>
+  </section>
+
+  <!-- =========================================================
+       SEÇÃO 2.5: O MOTOR DA ASTON MARTIN (Desconstrução no Scroll)
+       ========================================================= -->
+  <section class="engine-scroll-section" id="motor-3d">
+    <div class="engine-sticky-wrap">
+      <div class="engine-panel">
+        <div class="chapter-meta">
+          <span class="era-badge">UNIDADE DE POTÊNCIA HÍBRIDA</span>
+          <span class="era-years" id="engine-explode-pct">0%</span>
+        </div>
+        <h2>O Coração V6 Turbo da Aston Martin</h2>
+        <p class="engine-desc">
+          Role para baixo para desconstruir o monoposto peça por peça e revelar o conjunto híbrido.
+          Role para cima para remontar a carenagem.
+        </p>
+
+        <div class="engine-progress-bar">
+          <div class="engine-progress-fill" id="engine-progress-fill"></div>
+        </div>
+
+        <ul class="engine-parts-list" id="engine-parts-list">
+          <li class="eng-part" data-threshold="0.12">
+            <span class="ep-dot"></span>
+            <div>
+              <strong>Carenagem Superior &amp; Rodas</strong>
+              <small>Monocoque de fibra de carbono e conjunto de freios expostos</small>
+            </div>
+          </li>
+          <li class="eng-part" data-threshold="0.35">
+            <span class="ep-dot blue"></span>
+            <div>
+              <strong>Bateria ERS &amp; MGU-K (Azul)</strong>
+              <small>Recuperação de energia cinética de 120 kW integrada ao chassi</small>
+            </div>
+          </li>
+          <li class="eng-part" data-threshold="0.60">
+            <span class="ep-dot amber"></span>
+            <div>
+              <strong>Bloco V6 1.6L &amp; Escapamento</strong>
+              <small>6 cilindros a 90° com coletores de titânio até 15.000 RPM</small>
+            </div>
+          </li>
+          <li class="eng-part" data-threshold="0.82">
+            <span class="ep-dot"></span>
+            <div>
+              <strong>Turbocharger &amp; MGU-H</strong>
+              <small>Turbina de alta eficiência e recuperação térmica dos gases</small>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       SEÇÃO 3: GARAGEM INTERATIVA (Inspeção Livre 360°)
+       ========================================================= -->
+  <section class="garage-section" id="garagem">
+    <div class="garage-overlay">
+      <div class="garage-header">
+        <span class="era-badge">MODO INSPEÇÃO LIVRE</span>
+        <h2>Explore o AMR23 Real em 360°</h2>
+        <p>Arraste diretamente sobre o modelo Sketchfab para orbitar, dê zoom com o scroll ou escolha um ângulo rápido abaixo.</p>
+      </div>
+
+      <div class="garage-controls">
+        <div class="control-group">
+          <span class="control-label">CENÁRIO / FUNDO 3D</span>
+          <div class="btn-row">
+            <button type="button" class="ctrl-btn bg-btn active" data-bg="night">Pit Lane Escuro</button>
+            <button type="button" class="ctrl-btn bg-btn" data-bg="emerald">British Green</button>
+            <button type="button" class="ctrl-btn bg-btn" data-bg="studio">Estúdio Claro</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">ÂNGULOS RÁPIDOS</span>
+          <div class="btn-row">
+            <button type="button" class="ctrl-btn angle-btn" data-preset="front">Frontal</button>
+            <button type="button" class="ctrl-btn angle-btn" data-preset="side">Lateral</button>
+            <button type="button" class="ctrl-btn angle-btn" data-preset="rear">Traseira</button>
+            <button type="button" class="ctrl-btn angle-btn" data-preset="top">Superior</button>
+            <button type="button" class="ctrl-btn angle-btn" id="btn-reset-orbit" data-preset="hero">Resetar</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">MODELO ATIVO</span>
+          <div class="btn-row">
+            <span class="model-status-pill" id="model-status">Sketchfab: AMR23 (Redgrund)</span>
+            <button type="button" class="ctrl-btn hidden" id="btn-use-sketchfab">Voltar p/ Sketchfab</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="drag-hint" id="drag-hint">
+        <span>↔ Arraste na tela para orbitar o AMR23 real • Roda do mouse para zoom</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Rodapé -->
+  <footer class="site-footer">
+    <div class="footer-content">
+      <div class="footer-brand">
+        <strong>ASTON MARTIN ARAMCO F1 — TRIBUTO INTERATIVO</strong>
+        <span>Modelo 3D: <a href="https://sketchfab.com/3d-models/aston-martin-f1-amr23-2023-f6ba825a43b146a9b669934a4e1fd529" target="_blank" rel="noopener noreferrer" class="credit-link">"Aston Martin F1 AMR23 2023"</a> por Redgrund (CC BY 4.0) via Sketchfab Viewer API.</span>
+      </div>
+      <div class="footer-links">
+        <a href="#hero">Voltar ao topo ↑</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Three.js (fallback opcional caso importe .glb local) + Controlador Sketchfab -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="js/car3d.js"></script>
+  <script src="js/sketchfab-car.js"></script>
+  <script src="js/driver-pov.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
